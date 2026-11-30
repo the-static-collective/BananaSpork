@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { importAttention, draftAttention } from './attention.mjs';
+import { heartbeat, localReviewDate } from './heartbeat.mjs';
 
 const labels: Record<string, string> = {
   homestead: 'Homestead paperwork', deed: 'Property records', consent: 'Owner decisions',
@@ -8,12 +9,23 @@ const labels: Record<string, string> = {
   monthly: 'Owner report',
 };
 
+const bandLabels: Record<string, string> = {
+  overdue: 'Recorded deadline passed', today: 'Due on review date',
+  'next-7-days': 'Next 7 days', 'next-30-days': '8–30 days',
+  later: 'Later', undated: 'No recorded deadline',
+};
+const cadenceLabels: Record<string, string> = {
+  annual: 'Annual review', monthly: 'Monthly review', weekly: 'Weekly review', event: 'When circumstances change',
+};
+
 export function DomesticGarden() {
   const [view, setView] = useState<ReturnType<typeof importAttention>>();
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
+  const [asOf, setAsOf] = useState(localReviewDate);
+  const review = view ? heartbeat(view, asOf) : undefined;
 
   function clear() {
     generation.current++;
@@ -21,6 +33,7 @@ export function DomesticGarden() {
     setDraft(undefined);
     setError(false);
     setBusy(false);
+    setAsOf(localReviewDate());
   }
 
   async function load(file?: File) {
@@ -57,18 +70,34 @@ export function DomesticGarden() {
       </div>
       {busy && <p role="status" className="text-xs">Reading local backup…</p>}
       {error && <p role="alert" className="text-xs font-bold text-red-800">Backup refused. Use a supported ADMINISTRATIO v1 export under 64 KiB.</p>}
-      {view && (
+      {view && review && (
         <div className="space-y-2">
-          <p className="text-xs font-bold text-emerald-950">{view.cards.length} items need attention</p>
-          <p className="text-[11px] text-slate-600">These are recorded planning statuses, not verified facts or approvals.</p>
-          {view.cards.map(card => (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+            <h4 className="font-bold text-sm text-emerald-950">Household Heartbeat</h4>
+            <div className="flex items-center flex-wrap gap-2">
+              <span className="text-xs">Review date: {review.asOf}</span>
+              <button type="button" onClick={() => setAsOf(localReviewDate())} className="min-h-[44px] rounded-xl bg-white border border-emerald-300 px-3 text-xs font-bold">Refresh review date</button>
+            </div>
+            <p className="text-xs">{review.cards.length} open · {review.awaitingConfirmation} awaiting confirmation</p>
+            <p className="text-xs font-bold">Daily check-in</p>
+            <p className="text-xs">Is there enough food, safe warmth, water and sanitation today? Ask the household directly; no condition is inferred from paperwork.</p>
+            <p className="text-[11px] text-slate-600">Manual review only. No recurring reminders scheduled. Dates and statuses come from your imported backup, not verified approvals.</p>
+          </div>
+          {review.cards.length === 0 && <p className="text-xs">No open tasks in this backup. This does not verify that the household is safe or all obligations are satisfied.</p>}
+          {review.groups.filter(group => group.cards.length > 0).map(group => (
+            <div key={group.band} className="space-y-2">
+              <h4 className="text-xs font-black text-emerald-950">{bandLabels[group.band]} · {group.cards.length}</h4>
+              {group.cards.map(card => (
             <div key={card.localId} className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 space-y-2">
               <div className="flex justify-between gap-2">
                 <strong className="text-sm">{labels[card.localId] ?? 'Household task'}</strong>
                 <span className="text-xs">{card.status}</span>
               </div>
               {card.deadline && <p className="text-xs">Recorded deadline: {card.deadline}</p>}
+              <p className="text-[11px] text-slate-600">{cadenceLabels[card.cadence]} · suggested review rhythm, not a due date</p>
               <button type="button" className="min-h-[44px] rounded-xl border border-emerald-300 bg-white px-3 text-xs font-bold" onClick={() => { try { setDraft(draftAttention(view, card.localId).text); } catch { setDraft(undefined); setError(true); } }}>Prepare optional help draft</button>
+            </div>
+              ))}
             </div>
           ))}
         </div>
