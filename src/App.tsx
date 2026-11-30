@@ -38,6 +38,7 @@ import { apiJson } from './lib/api';
 import { useCampfireSession } from './integrations/supabase/useCampfireSession';
 import { useSharedConversation } from './domain/conversation/useSharedConversation';
 import { HelpSlipInbox } from './domain/help-slip/HelpSlipInbox';
+import { DomesticGarden } from './domain/domestic-garden/DomesticGarden';
 import { HelpSlipHoldStore, type HelpSlipHoldResult } from './domain/help-slip/holdStore';
 import {
   pourHeldRequirement,
@@ -818,6 +819,7 @@ export default function App() {
                     Device HOLD unavailable: {helpSlipStoreError}
                   </div>
                 )}
+                <DomesticGarden key={currentUserObj.id} />
                 <HelpSlipInbox
                   heldCases={heldHelpCases}
                   activeCircle={activeHelpSlipCircle}
