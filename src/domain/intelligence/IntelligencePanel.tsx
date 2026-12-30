@@ -20,6 +20,7 @@ import {
   WhatChangedReport,
 } from './types';
 import { apiJson } from '../../lib/api';
+import { localReceiptDigest } from './localReceiptDigest';
 
 interface IntelligencePanelProps {
   receipts: WitnessReceipt[];
@@ -56,6 +57,8 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
     userCircleId,
     aiClaims || undefined
   );
+
+  const digest = localReceiptDigest(whatChangedReport.deterministicChanges);
 
   // Gentle Matches
   const matches: GentleMatchCandidate[] = computeGentleMatches(seeds, offers);
@@ -180,6 +183,18 @@ export const IntelligencePanel: React.FC<IntelligencePanelProps> = ({
               <span>{loadingSummary ? 'Generating...' : '✨ Generate AI Summary (Opt-in)'}</span>
             </button>
           </div>
+
+          <section aria-label="Local receipt digest" className="bg-amber-50 p-4 rounded-2xl border border-amber-200 space-y-2">
+            <h4 className="font-bold text-amber-950 text-sm">Recent changes — local digest</h4>
+            <p className="text-xs text-amber-800">Latest {digest.items.length} of {digest.eligibleCount} accessible receipts. No AI request. This is a factual list, not a semantic summary.</p>
+            {digest.items.map(item => (
+              <div key={item.id} className="text-xs text-amber-950">
+                <strong>{item.title}</strong> — {item.actorName}
+                <p>{item.details}</p>
+                <button className="underline min-h-[36px]" onClick={() => setHighlightedReceiptId(item.id)}>View receipt #{item.sequence}</button>
+              </div>
+            ))}
+          </section>
 
           {/* Optional Gemini Summary Section */}
           {optInAiSummary && (

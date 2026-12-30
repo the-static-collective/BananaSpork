@@ -8,6 +8,8 @@ import {
   hasExplicitRejectionDisposition,
 } from './intelligenceService';
 
+import { localReceiptDigest } from './localReceiptDigest';
+
 function assert(condition: boolean, message: string) {
   if (!condition) {
     console.error(`❌ ASSERTION FAILED: ${message}`);
@@ -257,6 +259,17 @@ async function runIntelligenceTests() {
     'PROVED: Two different circle identities cannot retrieve each other evidence (Circle B gets 0 items for Circle A data)'
   );
 
+  const local = localReceiptDigest(circleAChanges);
+  assert(local.mode === 'local_receipt_digest' && local.items.length === 3, 'Local digest projects three accessible receipts');
+  assert(local.items.map(i => i.id).join(',') === 'rcpt-103,rcpt-102,rcpt-101', 'Local digest uses descending source sequence');
+  assert(local.items.every(i => mockReceipts.some(r => r.id === i.id && r.title === i.title && r.details === i.details && r.actorName === i.actorName)), 'Local digest preserves exact source fields');
+  assert(localReceiptDigest(circleBChanges).items.length === 0, 'Local digest does not widen supplied scope');
+  assert(localReceiptDigest([{...circleAChanges[0], sourceRef: {...circleAChanges[0].sourceRef, display: 'redacted'}}]).items.length === 0, 'Redacted items omitted');
+  assert(localReceiptDigest([{...circleAChanges[0], sourceRef: {...circleAChanges[0].sourceRef, eventId: 'different'}}]).items.length === 0, 'Mismatched source omitted');
+  assert(localReceiptDigest([circleAChanges[0], circleAChanges[0]]).items.length === 0, 'Ambiguous duplicate source omitted');
+  assert(localReceiptDigest([]).eligibleCount === 0, 'Empty input stays empty');
+  assert(JSON.stringify(localReceiptDigest(circleAChanges.slice().reverse())) === JSON.stringify(local), 'Local digest is order independent');
+  assert(localReceiptDigest([...circleAChanges, {...circleAChanges[0], id:'fourth',sequence:4,sourceRef:{...circleAChanges[0].sourceRef,eventId:'fourth'}}]).items.length === 3, 'Digest length bounded');
   console.log('\n🎉 ALL PASS 5C DISPOSITION SEMANTICS AND PRIVACY CONSISTENCY TESTS PASSED!\n');
 }
 
